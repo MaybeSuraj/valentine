@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import BackgroundScene from "./BackgroundScene";
 import GifDisplay from "./GifDisplay";
 import LoveLetter from "./LoveLetter";
+import PhotoFrame from "./PhotoFrame";
 
 const noMessages = [
   "No",
@@ -27,13 +28,40 @@ const noGifIds = ["25041153", "6470473791690227657", "14013811"];
 const yesGifId = "22536058";
 const defaultGifId = "10645915037591327628";
 
-export default function ValentineContent() {
+export interface ValentineData {
+  senderName?: string;
+  recipientName?: string;
+  message?: string;
+  images?: string[];
+}
+
+interface ValentineContentProps {
+  data?: ValentineData;
+}
+
+export default function ValentineContent({ data }: ValentineContentProps) {
   const [noCount, setNoCount] = useState(0);
   const [yesClicked, setYesClicked] = useState(false);
   const [showLetter, setShowLetter] = useState(false);
   const [noPos, setNoPos] = useState<{ top: number; left: number } | null>(
     null
   );
+
+  const images = data?.images || [];
+  const [showSlideshow, setShowSlideshow] = useState(false);
+
+  // Crying sound audio ref
+  const cryingAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const audio = new Audio("/crying-sound.mp3");
+    audio.loop = true;
+    cryingAudioRef.current = audio;
+    return () => {
+      audio.pause();
+      audio.src = "";
+    };
+  }, []);
 
   const noText = useMemo(
     () => noMessages[Math.min(noCount, noMessages.length - 1)],
@@ -46,9 +74,18 @@ export default function ValentineContent() {
       ? noGifIds[(noCount - 1) % noGifIds.length]
       : defaultGifId;
 
+  const recipientName = data?.recipientName;
+  const senderName = data?.senderName;
+
   const handleYes = () => {
     setYesClicked(true);
     setShowLetter(true);
+
+    // Stop crying sound
+    if (cryingAudioRef.current) {
+      cryingAudioRef.current.pause();
+      cryingAudioRef.current.currentTime = 0;
+    }
 
     confetti({
       particleCount: 160,
@@ -120,19 +157,47 @@ export default function ValentineContent() {
       top: Math.random() * 70 + 10,
       left: Math.random() * 70 + 10,
     });
+    // Start crying sound on loop
+    if (cryingAudioRef.current && cryingAudioRef.current.paused) {
+      cryingAudioRef.current.play().catch(() => {});
+    }
   }, []);
 
+  const handleLetterClose = useCallback(() => {
+    setShowLetter(false);
+    // If there are images, transition to the memories slideshow
+    if (images.length > 0) {
+      setShowSlideshow(true);
+    }
+  }, [images.length]);
+
+  /* ---- MEMORIES SLIDESHOW (after letter is closed) ---- */
+  if (showSlideshow) {
+    return (
+      <div className="relative min-h-screen overflow-hidden bg-linear-to-b from-[#ffe4ec] via-[#ffd6e0] to-[#ffc2d1] text-rose-950">
+        <BackgroundScene />
+        <PhotoFrame
+          images={images}
+          onSlideshowDone={() => setShowSlideshow(false)}
+        />
+      </div>
+    );
+  }
+
+  /* ---- MAIN VALENTINE PHASE ---- */
   return (
     <div className="relative min-h-screen overflow-hidden bg-linear-to-b from-[#ffe4ec] via-[#ffd6e0] to-[#ffc2d1] text-rose-950">
       <BackgroundScene />
 
-      <main className="relative z-10 mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center px-6 py-12 text-center">
+      <main className={`relative z-10 mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center px-6 py-12 text-center${yesClicked && !showLetter ? " valentine-main-enter" : ""}`}>
         <GifDisplay gifId={currentGifId} />
 
         {yesClicked ? (
           <>
             <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl">
-              You are my valentine!
+              {recipientName
+                ? `${recipientName}, you are my valentine!`
+                : "You are my valentine!"}
             </h1>
             <p className="mt-3 max-w-xl text-base text-rose-700 sm:text-lg">
               Thank you for making my heart so happy. This is going to be the
@@ -142,11 +207,14 @@ export default function ValentineContent() {
         ) : (
           <>
             <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl">
-              Will you be my valentine?
+              {recipientName
+                ? `${recipientName}, will you be my valentine?`
+                : "Will you be my valentine?"}
             </h1>
             <p className="mt-3 max-w-xl text-base text-rose-700 sm:text-lg">
-              Love is in the air. Say yes and make this Valentine&apos;s extra
-              special.
+              {senderName
+                ? `${senderName} has something special to ask you...`
+                : "Love is in the air. Say yes and make this Valentine's extra special."}
             </p>
           </>
         )}
@@ -185,7 +253,15 @@ export default function ValentineContent() {
         )}
       </main>
 
-      {showLetter && <LoveLetter onClose={() => setShowLetter(false)} />}
+      {showLetter && (
+        <LoveLetter
+          onClose={handleLetterClose}
+          senderName={data?.senderName}
+          recipientName={data?.recipientName}
+          message={data?.message}
+          hasImages={images.length > 0}
+        />
+      )}
     </div>
   );
 }

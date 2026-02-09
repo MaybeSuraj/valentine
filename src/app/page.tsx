@@ -69,5 +69,15 @@ export default function Home() {
     );
   }
 
-  return <ValentineContent />;
+  return (
+    <>
+      <ValentineContent />
+      <a
+        href="/create"
+        className="fixed bottom-6 right-6 z-50 rounded-full bg-white/90 px-5 py-2.5 text-sm font-semibold text-rose-600 shadow-lg ring-1 ring-rose-200 backdrop-blur-sm transition hover:bg-white hover:text-rose-700 hover:shadow-xl"
+      >
+        Create Your Own 💝
+      </a>
+    </>
+  );
 }
